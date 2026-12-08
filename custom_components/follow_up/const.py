@@ -1,7 +1,7 @@
 """Shared configuration for Follow Up."""
 
 DOMAIN = "follow_up"
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 PANEL = "follow-up"
 MODULE_URL = f"/follow_up/frontend/follow-up.js?v={VERSION}"
 DEFAULTS = {

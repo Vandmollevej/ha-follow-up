@@ -16,7 +16,7 @@ frontend-komponenter; se afsnittet om menuen i README.
 2. Linket åbner Follow Up som et brugerdefineret integrationsrepository i din HA.
    Vælg at tilføje repositoryet, og download integrationen dér.
 3. Hvis testversionen ikke vises, vælg at vise beta-/prerelease-versioner i
-   repositoryets versionsvalg, og vælg `v0.1.0-test.1`.
+   repositoryets versionsvalg, og vælg `v0.1.1-test.1`.
 4. Genstart **Home Assistant Core**. Tilføj derefter **Follow Up** under
    **Indstillinger → Enheder og tjenester → Tilføj integration**.
 5. Genindlæs HA-appen/browseren, og åbn **Follow up** fra automationens tre prikker.
@@ -84,6 +84,13 @@ Det kræver ikke optagelse i HACS' standardliste. Denne testpakke melder sig ikk
 selv til nogen liste og opretter ingen GitHub Actions.
 
 ## Opdatering og afinstallation
+
+**Hvis Follow Up allerede er tilføjet, men menupunktet mangler:** Åbn Follow Up
+i Marketplace/HACS, vælg version `v0.1.1-test.1`, og installér opdateringen.
+Genstart Core, og luk derefter HA-appen helt og åbn den igen. Du skal ikke tilføje
+integrationen en gang til. Version 0.1.1 understøtter flere af HA's menutyper og
+ændrer frontend-modulets cache-id. Den manglende menu hos ejeren skal stadig
+bekræftes på den faktiske telefon efter opdateringen.
 
 Ved manuel opdatering erstattes kun `custom_components/follow_up` med den nye
 version, hvorefter Core genstartes. Opsætning og historik ligger i HA's lokale

@@ -76,6 +76,29 @@ directly through the sidebar.
 
 ## Still requires testing by the owner
 
+### Version 0.1.1 menu regression checks
+
+The menu adapter now uses the native `ha-md-menu-item` with a `headline` slot
+and `clickAction` for Material menus, `ha-list-item` for button menus, and
+`ha-dropdown-item` for newer dropdown menus. The contracts were checked against
+Home Assistant's frontend source. DOM regression tests cover pointer/keyboard
+navigation to the selected automation, an already-rendered picker inside shadow
+roots, repeated updates, replacement menus, upgrade from an incompatible old
+item, admin gating, unsaved editors, and release/cache version consistency.
+
+Run the menu tests entirely inside Docker (npm dependencies stay inside the
+temporary container, not in the host project):
+
+```powershell
+docker run --rm -e FOLLOW_UP_TEST_PACKAGE=/tmp/follow-up-menu-test/package.json --mount "type=bind,source=$($PWD.Path),target=/work,readonly" --entrypoint sh node:22-alpine -c 'npm install --prefix /tmp/follow-up-menu-test --no-audit --no-fund jsdom@26.1.0 && node --test /work/tests/test_menu.mjs'
+```
+
+The owner reported a configured integration with no menu entry on the phone.
+The updated adapter has not yet been verified on that physical phone. The DOM
+checks do not claim a completed Companion App or real-device test.
+
+### Physical and external checks
+
 Physical Raspberry Pi/ARM hardware, the phone Companion App itself, real PIR
 cooldowns, real lights, mobile push delivery and future HA frontend versions have
 not been tested. The isolated browser check does not claim those results.

@@ -1,6 +1,6 @@
 # Follow Up
 
-**Version 0.1.0 — local test release.**
+**Version 0.1.1 — local test release.**
 
 An independent Home Assistant custom integration, installed on the Home Assistant
 host (including Raspberry Pi), used from a browser or the HA Companion App.
@@ -19,7 +19,7 @@ conditions and actions edited using Home Assistant's own automation components.
 Open this link on your phone. The My Home Assistant page may ask for your own HA
 address the first time, then opens this custom repository inside HA. Download the
 integration there; if necessary, show beta/pre-release versions to select
-`v0.1.0-test.1`. Restart Home Assistant Core, then select **Settings → Devices &
+`v0.1.1-test.1`. Restart Home Assistant Core, then select **Settings → Devices &
 services → Add integration → Follow Up** and reload the HA app/browser.
 
 The ZIP under GitHub Releases is an alternative for manual installation. A ZIP
@@ -83,6 +83,12 @@ instruction inside every possible script or replace Home Assistant's own traces.
 The owner's [original proposed description](PRODUCT-TEXT.md) is preserved separately.
 
 ## Practical limits
+
+Version 0.1.1 fixes missing automation-menu entries on Material menus and the
+older button menu as well as supporting the newer dropdown menu. The frontend
+module URL has a new version to avoid reusing 0.1.0 from the browser/app cache.
+If the integration is already configured, update it in HACS/Marketplace, restart
+Core, and fully reopen/reload the HA app. Do not add a second integration entry.
 
 The automation menus and HA's visual action components have no stable public
 extension contract. The menu hook is deliberately isolated and version-sensitive.

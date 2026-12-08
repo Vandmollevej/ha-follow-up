@@ -1,4 +1,5 @@
 import { messages } from "./messages.js";
+import { installAutomationMenus } from "./menu.js?v=0.1.1";
 
 const navigate = (url) => {
   history.pushState(null, "", url);
@@ -272,48 +273,4 @@ class FollowUpPanel extends HTMLElement {
 }
 if (!customElements.get("follow-up-panel")) customElements.define("follow-up-panel", FollowUpPanel);
 
-// HA has no public automation-menu extension API. Keep this small and bounded;
-// the independent sidebar and integration page work if HA changes these menus.
-function installMenu(tag, picker = false) {
-  customElements.whenDefined(tag).then(() => {
-    const prototype = customElements.get(tag).prototype;
-    if (prototype.__followUpMenu) return;
-    prototype.__followUpMenu = true;
-    const original = prototype.updated;
-    prototype.updated = function (changed) {
-      original?.call(this, changed);
-      if (!this.hass?.user?.is_admin) return;
-      const menu = this.shadowRoot?.querySelector(picker ? "#overflow-menu" : 'ha-dropdown[slot="toolbar-icon"]');
-      if (!menu || menu.querySelector('[data-follow-up="true"]')) return;
-      const item = document.createElement("ha-dropdown-item");
-      item.value = "follow-up"; item.setAttribute("value", "follow-up"); item.dataset.followUp = "true"; item.textContent = "Follow up";
-      const target = () => {
-        if (picker) return this._overflowAutomation?.entity_id;
-        if (this.entityId) return this.entityId;
-        const id = this.automationId || this.config?.id;
-        return Object.values(this.hass.states).find((state) => state.entity_id.startsWith("automation.") && state.attributes.id === id)?.entity_id;
-      };
-      const open = (event) => {
-        const selected = event.type === "click" || event.detail?.item?.value === "follow-up";
-        if (!selected) return;
-        event.stopImmediatePropagation();
-        const id = target();
-        menu.open = false;
-        navigate(id ? `/follow-up?automation=${encodeURIComponent(id)}` : "/follow-up");
-      };
-      item.addEventListener("click", open);
-      menu.addEventListener("wa-select", open, true);
-      menu.append(item);
-    };
-    // Install on an already rendered element without recursively scanning on each state change.
-    const visit = (root) => {
-      for (const element of root.querySelectorAll("*")) {
-        if (element.localName === tag) element.requestUpdate();
-        if (element.shadowRoot) visit(element.shadowRoot);
-      }
-    };
-    visit(document);
-  });
-}
-installMenu("ha-automation-editor");
-installMenu("ha-automation-picker", true);
+installAutomationMenus();
