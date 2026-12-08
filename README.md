@@ -14,16 +14,27 @@ conditions and actions edited using Home Assistant's own automation components.
 
 ## Installation
 
-Copy `custom_components/follow_up` into your HA configuration directory, restart
-Home Assistant Core, then select **Settings → Devices & services → Add integration
-→ Follow Up**. Reload the frontend. The integration appears in the sidebar and
-adds **Follow up** to an automation's three-dot menu in the automation list and editor.
+[Open Follow Up in your Home Assistant — HACS / Marketplace](https://my.home-assistant.io/redirect/hacs_repository/?owner=Vandmollevej&repository=ha-follow-up&category=integration)
+
+Open this link on your phone. The My Home Assistant page may ask for your own HA
+address the first time, then opens this custom repository inside HA. Download the
+integration there; if necessary, show beta/pre-release versions to select
+`v0.1.0-test.1`. Restart Home Assistant Core, then select **Settings → Devices &
+services → Add integration → Follow Up** and reload the HA app/browser.
+
+The ZIP under GitHub Releases is an alternative for manual installation. A ZIP
+download does not open or install an integration in Home Assistant automatically.
+For manual installation, copy `custom_components/follow_up` from that ZIP into
+your HA configuration directory, then perform the same restart and setup above.
+
+The integration appears in the sidebar and adds **Follow up** to an automation's
+three-dot menu in the automation list and editor.
 
 For detailed Raspberry Pi installation and testing from your phone, see
 [the Danish installation guide](INSTALL_DA.md).
 
-For later HACS distribution, use this repository as an **Integration** custom
-repository. HACS' default-catalog inclusion is a separate publication process;
+The link uses this repository as an **Integration** custom repository. HACS'
+default-catalog inclusion is a separate publication process;
 this repository does not claim that inclusion or start a submission automatically.
 
 ## Behavior

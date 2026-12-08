@@ -7,7 +7,25 @@ Testversionen er lavet til **Home Assistant Core 2026.12.1 eller nyere**.
 Den er kontrolleret lokalt mod 2026.12.1. En nyere HA-version kan ændre interne
 frontend-komponenter; se afsnittet om menuen i README.
 
-## Manuel installation før HACS
+## Åbn og installér direkte fra telefonen
+
+[Åbn Follow Up i din Home Assistant via HACS / Marketplace](https://my.home-assistant.io/redirect/hacs_repository/?owner=Vandmollevej&repository=ha-follow-up&category=integration)
+
+1. Åbn linket på telefonen. Angiv første gang den adresse, du normalt bruger til
+   din Home Assistant, hvis My Home Assistant beder om den.
+2. Linket åbner Follow Up som et brugerdefineret integrationsrepository i din HA.
+   Vælg at tilføje repositoryet, og download integrationen dér.
+3. Hvis testversionen ikke vises, vælg at vise beta-/prerelease-versioner i
+   repositoryets versionsvalg, og vælg `v0.1.0-test.1`.
+4. Genstart **Home Assistant Core**. Tilføj derefter **Follow Up** under
+   **Indstillinger → Enheder og tjenester → Tilføj integration**.
+5. Genindlæs HA-appen/browseren, og åbn **Follow up** fra automationens tre prikker.
+
+Linket installerer på HA-værten/Raspberry Pi'en. Telefonen betjener installationen.
+En ZIP-fil fra GitHub er kun alternativet til manuel installation og kan ikke
+selv åbnes som en integration i HA.
+
+## Alternativ: manuel installation med ZIP
 
 1. Pak `Follow-Up-test.zip` ud på din pc eller telefon.
 2. Find Home Assistants konfigurationsmappe på Raspberry Pi'en — den mappe,
