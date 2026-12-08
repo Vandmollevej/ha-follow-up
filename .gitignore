@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+*.zip
+Follow-Up-test.sha256
+.env*
+.storage/
+home-assistant.log*
+*.db*
+secrets.yaml
+.DS_Store

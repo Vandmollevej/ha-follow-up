@@ -1,0 +1,42 @@
+{
+  "title": "Follow Up",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Follow Up",
+        "description": "Vælg standarder for nye opfølgninger. Åbn derefter automationens Follow up-menu eller Follow Up i sidemenuen. Alle kontroller kører lokalt.",
+        "data": {
+          "interval": "Interval mellem forsøg (sekunder)",
+          "attempts": "Højeste antal genforsøg",
+          "settle_seconds": "Vent på svar fra enheden (sekunder)",
+          "retention_days": "Gem hændelsesrapporter (dage)",
+          "notify": "Giv besked, når alle genforsøg er mislykkedes",
+          "notify_action": "Valgfri mobilnotifikation (notify.mobile_app_…)",
+          "stop_on_manual": "Stop efter en manuel ændring fra Home Assistant",
+          "watch_triggers": "Overvåg automationens triggere uafhængigt"
+        }
+      }
+    },
+    "abort": {"already_configured": "Follow Up er allerede konfigureret."},
+    "error": {"invalid_settings": "Kontrollér talgrænserne, og brug en notify.mobile_app_…-handling til valgfri mobilnotifikation."}
+  },
+  "options": {
+    "error": {"invalid_settings": "Kontrollér talgrænserne, og brug en notify.mobile_app_…-handling til valgfri mobilnotifikation."},
+    "step": {
+      "init": {
+        "title": "Standarder for Follow Up",
+        "description": "Standarderne gælder nye forslag. Eksisterende opfølgninger beholder deres egne indstillinger. Historikkens opbevaringstid gælder globalt. [Åbn opfølgninger og hændelsesrapporter](/follow-up).",
+        "data": {
+          "interval": "Interval mellem forsøg (sekunder)",
+          "attempts": "Højeste antal genforsøg",
+          "settle_seconds": "Vent på svar fra enheden (sekunder)",
+          "retention_days": "Gem hændelsesrapporter (dage)",
+          "notify": "Giv besked, når alle genforsøg er mislykkedes",
+          "notify_action": "Valgfri mobilnotifikation (notify.mobile_app_…)",
+          "stop_on_manual": "Stop efter en manuel ændring fra Home Assistant",
+          "watch_triggers": "Overvåg automationens triggere uafhængigt"
+        }
+      }
+    }
+  }
+}

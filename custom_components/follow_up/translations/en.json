@@ -1,0 +1,42 @@
+{
+  "title": "Follow Up",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Follow Up",
+        "description": "Set defaults for new follow-ups. After setup, open an automation’s Follow up menu or the Follow Up sidebar. All verification runs locally.",
+        "data": {
+          "interval": "Interval between attempts (seconds)",
+          "attempts": "Maximum recovery attempts",
+          "settle_seconds": "Wait for device response (seconds)",
+          "retention_days": "Keep incident reports (days)",
+          "notify": "Notify after all recovery attempts fail",
+          "notify_action": "Optional mobile notification action (notify.mobile_app_…)",
+          "stop_on_manual": "Stop after a manual change from Home Assistant",
+          "watch_triggers": "Independently monitor the automation’s triggers"
+        }
+      }
+    },
+    "abort": {"already_configured": "Follow Up is already configured."},
+    "error": {"invalid_settings": "Check the numeric limits and use a notify.mobile_app_… action for optional mobile notifications."}
+  },
+  "options": {
+    "error": {"invalid_settings": "Check the numeric limits and use a notify.mobile_app_… action for optional mobile notifications."},
+    "step": {
+      "init": {
+        "title": "Follow Up defaults",
+        "description": "Defaults apply to newly generated follow-ups. Existing follow-ups keep their individual settings. History retention applies globally. [Open follow-ups and incident reports](/follow-up).",
+        "data": {
+          "interval": "Interval between attempts (seconds)",
+          "attempts": "Maximum recovery attempts",
+          "settle_seconds": "Wait for device response (seconds)",
+          "retention_days": "Keep incident reports (days)",
+          "notify": "Notify after all recovery attempts fail",
+          "notify_action": "Optional mobile notification action (notify.mobile_app_…)",
+          "stop_on_manual": "Stop after a manual change from Home Assistant",
+          "watch_triggers": "Independently monitor the automation’s triggers"
+        }
+      }
+    }
+  }
+}

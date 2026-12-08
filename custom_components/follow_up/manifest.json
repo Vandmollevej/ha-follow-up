@@ -1,0 +1,13 @@
+{
+  "domain": "follow_up",
+  "name": "Follow Up",
+  "codeowners": ["@Vandmollevej"],
+  "config_flow": true,
+  "dependencies": ["automation", "frontend", "http", "websocket_api"],
+  "documentation": "https://github.com/Vandmollevej/ha-follow-up",
+  "integration_type": "service",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/Vandmollevej/ha-follow-up/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}
