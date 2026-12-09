@@ -1,5 +1,33 @@
 # Local verification
 
+## Version 0.1.2
+
+The simplified panel was checked in a real, isolated HA 2026.12.1 installation:
+source-generated PIR outcomes show friendly device names; advanced editors stay
+collapsed; durations show minutes/hours; both failure modes can be selected and
+saved. The mobile viewport was checked at 390 × 844. Existing stored rules are
+not rewritten just to improve their labels.
+
+Local Docker verification includes 22 runtime tests and seven analyzer tests
+(the full 28-case suite passed, followed by all seven analyzer cases after the
+multi-target fix), plus 15 DOM tests covering the panel and native menu adapters.
+The real automation event test proves snapshot capture occurs before its first
+service call. Restore tests cover device feedback, bounded failure, persistence,
+missing historical snapshots, irreversible actions being rejected, and cancelling
+an in-flight restore on a new trigger. Multi-target checks verify earlier actions
+cannot overwrite another target's later final state. Native trigger context is
+supplied from source metadata without modifying the source automation.
+
+These are checks of reported device state. Physical lights, PIRs, covers, locks
+and climate hardware on the owner's installation have not been tested. Generic
+script/trace instrumentation and undoing external effects are not implemented.
+
+To reproduce the frontend regressions locally:
+
+```powershell
+docker run --rm -e FOLLOW_UP_TEST_PACKAGE=/tmp/follow-up-menu-test/package.json --mount "type=bind,source=$($PWD.Path),target=/work,readonly" --entrypoint sh node:22-alpine -c 'npm install --prefix /tmp/follow-up-menu-test --no-audit --no-fund jsdom@26.1.0 && node --test /work/tests/test_menu.mjs /work/tests/test_panel.mjs'
+```
+
 All development, lint, packaging and tests run locally in Docker. GitHub Actions
 are intentionally absent. Home Assistant itself is not built from source.
 

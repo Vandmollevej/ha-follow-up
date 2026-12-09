@@ -1,5 +1,6 @@
-import { messages } from "./messages.js";
-import { installAutomationMenus } from "./menu.js?v=0.1.1";
+import { messages } from "./messages.js?v=0.1.2";
+import { installAutomationMenus } from "./menu.js?v=0.1.2";
+import { describePlan } from "./summary.js?v=0.1.2";
 
 const navigate = (url) => {
   history.pushState(null, "", url);
@@ -16,6 +17,13 @@ class FollowUpPanel extends HTMLElement {
   constructor() {
     super();
     this.attachShadow({ mode: "open" });
+    this.addEventListener("context-request", (event) => {
+      if (event.context !== "automationTriggers" || !this.describe) return;
+      event.stopPropagation();
+      event.callback({ options: this.describe.options, showIndices: false,
+        select: () => false, updateTriggerId: () => false,
+        fixDuplicateIds: async () => {} });
+    });
     this._routeChanged = () => this.load();
     this._leave = (event) => { if (this.dirty) { event.preventDefault(); event.returnValue = ""; } };
   }
@@ -99,6 +107,21 @@ class FollowUpPanel extends HTMLElement {
     else label.append(node("span", this.t(key)), input);
     parent.append(label);
   }
+  durationField(key, object, parent, min = 0, max = 604800) {
+    const label = node("label", undefined, { className: "field" });
+    label.append(node("span", this.t(key)));
+    const row = node("div", undefined, { className: "duration" });
+    const value = Number(object[key] || 0);
+    let factor = value && value % 3600 === 0 ? 3600 : value && value % 60 === 0 ? 60 : 1;
+    const input = node("input", undefined, { type: "number", value: value / factor, min: min / factor, max: max / factor, step: "any" });
+    input.setAttribute("aria-label", this.t(key));
+    const units = node("select"); units.setAttribute("aria-label", this.t("time_unit"));
+    for (const [seconds, name] of [[1,"seconds"],[60,"minutes"],[3600,"hours"]]) units.append(node("option", this.t(name), { value: seconds, selected: seconds === factor }));
+    const update = () => { object[key] = Number(input.value) * factor; this.dirty = true; };
+    input.addEventListener("input", update);
+    units.addEventListener("change", () => { factor = Number(units.value); input.min = min / factor; input.max = max / factor; update(); });
+    row.append(input, units); label.append(row); parent.append(label);
+  }
   showMessage(text, error = false) {
     const message = this.shadowRoot.querySelector("#message");
     if (message) { message.textContent = text; message.className = error ? "notice error" : "notice"; message.hidden = false; }
@@ -155,12 +178,13 @@ class FollowUpPanel extends HTMLElement {
   render() {
     this.shadowRoot.innerHTML = `<style>
       :host{display:block;color:var(--primary-text-color);background:var(--primary-background-color);min-height:100vh;font:var(--ha-font-size-m,14px)/1.5 var(--ha-font-family-body,Roboto,Arial,sans-serif)}
-      *{box-sizing:border-box}header{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:16px;padding:12px 20px;background:var(--app-header-background-color,var(--primary-color));color:var(--app-header-text-color,#fff);box-shadow:0 2px 6px #0002}h1{font-size:20px;margin:0;font-weight:500;overflow-wrap:anywhere}h2{font-size:19px;margin:0 0 16px}h3{font-size:16px;margin:0 0 12px}main{max-width:1000px;margin:auto;padding:24px 20px 60px}nav,.toolbar{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:20px}.card{background:var(--card-background-color,#fff);border:1px solid var(--divider-color,#ddd);border-radius:var(--ha-card-border-radius,12px);padding:24px;margin:16px 0}.notice{border-inline-start:4px solid var(--primary-color,#03a9f4);padding:12px 16px;background:var(--secondary-background-color,#f2f4f6);margin:16px 0}.error{border-color:var(--error-color,#db4437)}.muted,summary{color:var(--secondary-text-color,#666)}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:16px}.field{display:flex;flex-direction:column;gap:6px;margin:10px 0}.check{display:flex;align-items:flex-start;gap:10px;margin:16px 0}.check input{width:20px;height:20px;flex-shrink:0;accent-color:var(--primary-color,#03a9f4)}input,select,textarea{font:inherit;color:inherit;background:var(--card-background-color,#fff);border:1px solid var(--divider-color,#bbb);border-radius:6px;padding:10px;max-width:100%}input:not([type=checkbox]),select,textarea{width:100%}textarea{font-family:monospace;font-size:13px}button{font:inherit;min-height:42px;border:1px solid var(--divider-color,#ccc);border-radius:8px;padding:8px 16px;background:var(--card-background-color,#fff);color:var(--primary-color,#0077a8);cursor:pointer}button.primary{background:var(--primary-color,#0077a8);color:var(--text-primary-color,#fff);border-color:transparent}button.danger{color:var(--error-color,#b00020)}button:disabled{opacity:.5;cursor:default}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--primary-color);outline-offset:3px}section{border-top:1px solid var(--divider-color,#ddd);padding-top:20px;margin-top:24px}details{margin-top:16px}summary{cursor:pointer}a{color:var(--primary-color,#0077a8)}.table{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:start;padding:12px 8px;border-bottom:1px solid var(--divider-color,#ddd);overflow-wrap:anywhere}header button{background:transparent;color:inherit;border:0;padding:4px}.badge{display:inline-block;padding:3px 8px;border-radius:20px;background:var(--secondary-background-color,#eee)}p{overflow-wrap:anywhere}ha-form,ha-automation-action,ha-automation-condition{display:block;min-width:0}@media(max-width:600px){main{padding:16px 12px 40px}.card{padding:16px}header{padding:10px 12px}.toolbar button{flex:1 1 160px}}
+      *{box-sizing:border-box}header{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:16px;padding:12px 20px;background:var(--app-header-background-color,var(--primary-color));color:var(--app-header-text-color,#fff);box-shadow:0 2px 6px #0002}h1{font-size:20px;margin:0;font-weight:500;overflow-wrap:anywhere}h2{font-size:19px;margin:0 0 16px}h3{font-size:16px;margin:0 0 12px}main{max-width:1000px;margin:auto;padding:24px 20px 60px}nav,.toolbar{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:20px}.card{background:var(--card-background-color,#fff);border:1px solid var(--divider-color,#ddd);border-radius:var(--ha-card-border-radius,12px);padding:24px;margin:16px 0}.notice{border-inline-start:4px solid var(--primary-color,#03a9f4);padding:12px 16px;background:var(--secondary-background-color,#f2f4f6);margin:16px 0}.error{border-color:var(--error-color,#db4437)}.muted,summary{color:var(--secondary-text-color,#666)}.duration{display:flex;gap:8px}.duration input{flex:1;min-width:0}.duration select{flex:0 0 42%}.toolbar{position:sticky;bottom:0;background:var(--primary-background-color);padding:12px 0;z-index:1}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:16px}.field{display:flex;flex-direction:column;gap:6px;margin:10px 0}.check{display:flex;align-items:flex-start;gap:10px;margin:16px 0}.check input{width:20px;height:20px;flex-shrink:0;accent-color:var(--primary-color,#03a9f4)}input,select,textarea{font:inherit;color:inherit;background:var(--card-background-color,#fff);border:1px solid var(--divider-color,#bbb);border-radius:6px;padding:10px;max-width:100%}input:not([type=checkbox]),select,textarea{width:100%}textarea{font-family:monospace;font-size:13px}button{font:inherit;min-height:42px;border:1px solid var(--divider-color,#ccc);border-radius:8px;padding:8px 16px;background:var(--card-background-color,#fff);color:var(--primary-color,#0077a8);cursor:pointer}button.primary{background:var(--primary-color,#0077a8);color:var(--text-primary-color,#fff);border-color:transparent}button.danger{color:var(--error-color,#b00020)}button:disabled{opacity:.5;cursor:default}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--primary-color);outline-offset:3px}section{border-top:1px solid var(--divider-color,#ddd);padding-top:20px;margin-top:24px}details{margin-top:16px}summary{cursor:pointer}a{color:var(--primary-color,#0077a8)}.table{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:start;padding:12px 8px;border-bottom:1px solid var(--divider-color,#ddd);overflow-wrap:anywhere}header button{background:transparent;color:inherit;border:0;padding:4px}.badge{display:inline-block;padding:3px 8px;border-radius:20px;background:var(--secondary-background-color,#eee)}p{overflow-wrap:anywhere}ha-form,ha-automation-action,ha-automation-condition{display:block;min-width:0}@media(max-width:600px){main{padding:16px 12px 40px}.card{padding:16px}header{padding:10px 12px}.toolbar button{flex:1 1 160px}}
     </style>`;
     const header = node("header");
     const menu = node("ha-menu-button"); menu.hass = this.hass; menu.narrow = this._narrow;
     header.append(menu);
     const automation = this.data?.automations.find((a) => a.entity_id === this.entityId);
+    this.describe = describePlan(this.hass, (key) => this.t(key), this.hass?.locale?.language || this.hass?.language || "en", automation?.triggers || []);
     header.append(node("h1", this.entityId ? `Follow up: ${automation?.name || this.entityId}` : "Follow Up"));
     this.shadowRoot.append(header);
     const main = node("main");
@@ -196,41 +220,69 @@ class FollowUpPanel extends HTMLElement {
     if (!this.data.plans[this.entityId] || !this.plan.enabled) main.append(node("p", this.t("draft"), { className: "notice" }));
     const settings = node("article", undefined, { className: "card" });
     this.field("enabled", this.plan, settings, "checkbox");
+    const behaviour = node("label", undefined, { className: "field" });
+    behaviour.append(node("span", this.t("on_failure")));
+    const mode = node("select"); mode.setAttribute("aria-label", this.t("on_failure"));
+    for (const value of ["repeat", "restore"]) mode.append(node("option", this.t(`mode_${value}`), { value, selected: (this.plan.on_failure || "repeat") === value }));
+    mode.addEventListener("change", () => { this.plan.on_failure = mode.value; this.dirty = true; this.render(); });
+    behaviour.append(mode); settings.append(behaviour);
+    if (this.plan.on_failure === "restore") settings.append(node("p", this.t("restore_short"), { className: "notice" }));
     const grid = node("div", undefined, { className: "grid" });
-    for (const [key, min, max] of [["interval",5,86400],["attempts",1,1000],["settle_seconds",1,300]]) this.field(key, this.plan, grid, "number", { min, max, step: 1 });
+    this.durationField("interval", this.plan, grid, 5, 86400);
+    this.field("attempts", this.plan, grid, "number", { min: 1, max: 1000, step: 1 });
     settings.append(grid);
-    for (const key of ["watch_triggers", "stop_on_manual", "notify"]) this.field(key, this.plan, settings, "checkbox");
-    this.field("notify_action", this.plan, settings, "text");
+    this.field("notify", this.plan, settings, "checkbox");
+    const advancedSettings = node("details"); advancedSettings.append(node("summary", this.t("more_settings")));
+    advancedSettings.append(node("p", this.t("simple_intro")), node("p", this.t("restore_hint")));
+    this.durationField("settle_seconds", this.plan, advancedSettings, 1, 300);
+    for (const key of ["watch_triggers", "stop_on_manual"]) this.field(key, this.plan, advancedSettings, "checkbox");
+    this.field("notify_action", this.plan, advancedSettings, "text");
+    settings.append(advancedSettings);
     main.append(settings, node("h2", `${this.t("followups")} (${this.n(this.plan.checkpoints.length)})`));
     this.plan.checkpoints.forEach((checkpoint, index) => {
       const card = node("article", undefined, { className: "card" });
-      card.append(node("h2", `${this.n(index + 1)}. ${checkpoint.name}`));
-      this.field("name", checkpoint, card, "text");
+      const title = this.describe.title(checkpoint);
+      card.append(node("h2", title));
       const label = node("label", undefined, { className: "check" });
       const enabled = node("input", undefined, { type: "checkbox", checked: checkpoint.enabled });
       enabled.addEventListener("change", () => { checkpoint.enabled = enabled.checked; this.dirty = true; });
       label.append(enabled, node("span", this.t("enabled_step"))); card.append(label);
+      const addSummary = (key, text) => { const p = node("p"); p.append(node("strong", `${this.t(key)} `), node("span", text)); card.append(p); };
+      addSummary("summary_check", this.describe.join((checkpoint.checks || []).map(this.describe.condition)) || this.t("needs_check"));
+      addSummary("summary_retry", this.plan.on_failure === "restore" ? this.t("restore_summary") : this.describe.join((checkpoint.actions || []).map(this.describe.action)) || this.t("needs_action"));
+      if (checkpoint.guards?.length) addSummary("summary_when", this.t("automation_rules"));
+      if (checkpoint.delay || checkpoint.guard_delay) addSummary("summary_wait", checkpoint.guard_delay ? `${this.describe.duration(checkpoint.guard_delay)} ${this.t("after_conditions")}` : `${this.describe.duration(checkpoint.delay)} ${this.t("after_trigger")}`);
       for (const warning of checkpoint.warnings || []) card.append(node("p", this.t(`warning_${warning}`), { className: "notice" }));
-      const timing = node("div", undefined, { className: "grid" });
-      for (const key of ["delay", "guard_delay"]) this.field(key, checkpoint, timing, "number", { min: 0, max: 604800, step: 1 });
-      card.append(timing);
-      for (const key of ["guards", "checks", "actions"]) this.editor(key, checkpoint, card);
-      if (checkpoint.source) card.append(node("p", `${this.t("source")}: ${checkpoint.source}`, { className: "muted" }));
+      const edit = node("details"); edit.append(node("summary", this.t("adjust")));
+      edit.addEventListener("toggle", () => {
+        if (!edit.open || edit.dataset.loaded) return;
+        edit.dataset.loaded = "true";
+        if (checkpoint.guards?.length) edit.append(node("p", this.describe.join(checkpoint.guards.map(this.describe.condition))));
+        const name = node("input", undefined, { type: "text", value: title });
+        const nameLabel = node("label", undefined, { className: "field" }); nameLabel.append(node("span", this.t("name")), name); edit.append(nameLabel);
+        name.addEventListener("input", () => { checkpoint.name = name.value; this.dirty = true; });
+        for (const key of ["delay", "guard_delay"]) this.durationField(key, checkpoint, edit);
+        for (const key of ["guards", "checks", "actions"]) this.editor(key, checkpoint, edit);
+        const technical = node("details"); technical.append(node("summary", this.t("technical")), node("p", `${this.t("source")}: ${checkpoint.source || "—"}`)); edit.append(technical);
+        this.button("remove", () => { this.plan.checkpoints.splice(index, 1); this.dirty = true; this.render(); }, edit, "danger");
+      });
+      card.append(edit);
       if (this.inspection) {
         const checked = this.inspection.find((item) => item.id === checkpoint.id);
         if (checked) card.append(node("p", `${this.t(checked.guards ? "allowed" : "blocked")} · ${this.t(checked.checks ? "matches" : "missing")}`, { className: "notice" }));
       }
-      this.button("remove", () => { this.plan.checkpoints.splice(index, 1); this.dirty = true; this.render(); }, card, "danger");
       main.append(card);
     });
     const toolbar = node("div", undefined, { className: "toolbar" });
-    this.button("add", () => { this.plan.checkpoints.push({ id: `step-${crypto.randomUUID()}`, name: this.t("title"), enabled: false, delay: 0, guard_delay: 0, guards: [], checks: [], actions: [], warnings: [] }); this.dirty = true; this.render(); }, toolbar);
     this.button("save", async () => { await this.api("save", { entity_id: this.entityId, plan: this.plan }); this.dirty = false; await this.load(true); this.showMessage(this.t("saved")); }, toolbar, "primary");
-    this.button("inspect", async () => { this.inspection = await this.api("inspect", { entity_id: this.entityId, plan: this.plan }); this.render(); }, toolbar);
-    this.button("generate", async () => { if (!window.confirm(this.t("regenerateConfirm"))) return; this.plan = await this.api("propose", { entity_id: this.entityId }); this.dirty = true; this.render(); }, toolbar);
-    this.button("cancel", async () => { await this.api("cancel", { entity_id: this.entityId }); await this.refreshStatus(); }, toolbar);
-    this.button("delete", async () => { if (!window.confirm(this.t("deleteConfirm"))) return; await this.api("delete", { entity_id: this.entityId }); this.dirty = false; navigate("/follow-up"); }, toolbar, "danger");
-    main.append(toolbar, node("div", undefined, { id: "run-status", className: "card" }));
+    const tools = node("details"); tools.append(node("summary", this.t("more_options")));
+    const toolButtons = node("div", undefined, { className: "grid" }); tools.append(toolButtons);
+    this.button("add", () => { this.plan.checkpoints.push({ id: `step-${crypto.randomUUID()}`, name: this.t("title"), enabled: false, delay: 0, guard_delay: 0, guards: [], checks: [], actions: [], warnings: [] }); this.dirty = true; this.render(); }, toolButtons);
+    this.button("inspect", async () => { this.inspection = await this.api("inspect", { entity_id: this.entityId, plan: this.plan }); this.render(); }, toolButtons);
+    this.button("generate", async () => { if (!window.confirm(this.t("regenerateConfirm"))) return; this.plan = await this.api("propose", { entity_id: this.entityId }); this.dirty = true; this.render(); }, toolButtons);
+    this.button("cancel", async () => { await this.api("cancel", { entity_id: this.entityId }); await this.refreshStatus(); }, toolButtons);
+    this.button("delete", async () => { if (!window.confirm(this.t("deleteConfirm"))) return; await this.api("delete", { entity_id: this.entityId }); this.dirty = false; navigate("/follow-up"); }, toolButtons, "danger");
+    main.append(tools, toolbar, node("div", undefined, { id: "run-status", className: "card" }));
     this.renderStatus();
     this.appendNotes(main);
   }
@@ -242,7 +294,10 @@ class FollowUpPanel extends HTMLElement {
   renderStatus() {
     const parent = this.shadowRoot.querySelector("#run-status"); if (!parent) return;
     parent.replaceChildren(node("h2", this.t("status")));
-    for (const run of Object.values(this.data.runs).filter((run) => run.entity_id === this.entityId)) parent.append(node("p", `${run.checkpoint_id}: ${this.t(run.status)} · ${this.t("count")}: ${this.n(run.attempts)}`));
+    for (const run of Object.values(this.data.runs).filter((run) => run.entity_id === this.entityId)) {
+      const checkpoint = this.plan?.checkpoints.find((item) => item.id === run.checkpoint_id);
+      parent.append(node("p", `${checkpoint ? this.describe.title(checkpoint) : this.t("title")}: ${this.t(run.reason === "rolled_back" ? "rolled_back" : run.status)} · ${this.t("count")}: ${this.n(run.attempts)}`));
+    }
   }
   renderHistory() {
     const main = this.shadowRoot.querySelector("main");

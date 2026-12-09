@@ -167,6 +167,7 @@ def suggest(config: dict, defaults: dict, resolve_entity=None) -> dict:
             "last": None,
             "source": "",
             "warnings": [],
+            "path_actions": [],
         }
     ]
 
@@ -279,6 +280,7 @@ def suggest(config: dict, defaults: dict, resolve_entity=None) -> dict:
                     or ("device_id" in action and "type" in action)
                 ):
                     state["last"] = deepcopy(action)
+                    state["path_actions"].append(deepcopy(action))
                     state["source"] = location
                 elif "stop" in action:
                     state["warnings"].append("stop_path")
@@ -296,6 +298,33 @@ def suggest(config: dict, defaults: dict, resolve_entity=None) -> dict:
         if action is None:
             continue
         checks = infer_checks(action, resolve_entity)
+        # Verify the net outcome of each affected entity. Later actions replace
+        # earlier states on the same entity (on -> off must only expect off).
+        outcomes = {}
+        for path_action in state["path_actions"]:
+            path_checks = infer_checks(path_action, resolve_entity)
+            if not path_checks:
+                state["warnings"].append("unsupported_action")
+                continue
+            for entity_id in {check["entity_id"] for check in path_checks}:
+                outcomes[entity_id] = (
+                    [check for check in path_checks if check["entity_id"] == entity_id],
+                    path_action,
+                )
+        recovery_actions = []
+        if checks:
+            checks = [check for entity_checks, _ in outcomes.values() for check in entity_checks]
+            for entity_id, (_, outcome_action) in outcomes.items():
+                narrowed = deepcopy(outcome_action)
+                if "action" in narrowed or "service" in narrowed:
+                    # A multi-target earlier action must not overwrite a target
+                    # which has a different final outcome later in the path.
+                    narrowed["target"] = {"entity_id": entity_id}
+                    if isinstance(narrowed.get("data"), dict):
+                        narrowed["data"].pop("entity_id", None)
+                    if isinstance(narrowed.get("service_data"), dict):
+                        narrowed["service_data"].pop("entity_id", None)
+                recovery_actions.append(narrowed)
         if not checks:
             state["warnings"].append("custom_check_required")
             warnings.append("custom_check_required")
@@ -311,10 +340,11 @@ def suggest(config: dict, defaults: dict, resolve_entity=None) -> dict:
                 "name": action.get("alias") or state["source"],
                 "enabled": bool(checks) and not state["warnings"],
                 "source": state["source"],
-                "warnings": state["warnings"],
+                "warnings": sorted(set(state["warnings"])),
                 "guards": state["guards"],
                 "checks": checks,
-                "actions": [action],
+                "actions": recovery_actions or [action],
+                "rollback_actions": state["path_actions"],
                 "delay": state["delay"] + transition,
                 "guard_delay": state["guard_delay"] + transition,
             }

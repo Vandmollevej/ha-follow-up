@@ -12,7 +12,7 @@ from uuid import uuid4
 
 from homeassistant.components import automation, persistent_notification
 from homeassistant.const import EVENT_HOMEASSISTANT_STARTED, EVENT_STATE_CHANGED
-from homeassistant.core import Context
+from homeassistant.core import Context, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import condition, trigger
 from homeassistant.helpers import config_validation as cv
@@ -22,6 +22,7 @@ from homeassistant.helpers.script import Script, async_validate_actions_config
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
+from . import rollback
 from .analyzer import as_list, fingerprint, suggest
 from .const import DEFAULTS, DOMAIN, TERMINAL
 
@@ -44,6 +45,8 @@ def _jsonable(value):
 
 def validate_settings(value):
     result = {**DEFAULTS, **value}
+    if result["on_failure"] not in {"repeat", "restore"}:
+        raise ValueError("invalid_on_failure")
     for key, low, high in (
         ("interval", 5, 86400),
         ("attempts", 1, 1000),
@@ -83,6 +86,8 @@ class FollowUpManager:
         self.closed = False
         self.last_arm = {}
         self.arm_locks = {}
+        self.rollback_targets = {}
+        self.restore_tasks = {}
 
     def entities(self):
         component = self.hass.data.get(automation.DATA_COMPONENT)
@@ -101,7 +106,14 @@ class FollowUpManager:
                 **self.data,
                 "defaults": self.defaults,
                 "automations": [
-                    {"entity_id": e.entity_id, "id": e.unique_id, "name": e.name}
+                    {
+                        "entity_id": e.entity_id,
+                        "id": e.unique_id,
+                        "name": e.name,
+                        "triggers": (e.raw_config or {}).get(
+                            "triggers", (e.raw_config or {}).get("trigger", [])
+                        ),
+                    }
                     for e in self.entities()
                 ],
             }
@@ -137,6 +149,10 @@ class FollowUpManager:
 
     async def close(self):
         self.closed = True
+        for task in self.restore_tasks.values():
+            task.cancel()
+        if self.restore_tasks:
+            await asyncio.gather(*self.restore_tasks.values(), return_exceptions=True)
         for unsub in self.unsubs + self.trigger_unsubs:
             unsub()
         self.unsubs.clear()
@@ -195,6 +211,8 @@ class FollowUpManager:
                 )
         if plan["enabled"] and not any(c["enabled"] for c in checkpoints):
             raise ValueError("enabled_checkpoint_required")
+        if plan["on_failure"] == "restore":
+            self.restore_targets(entity_id, plan)
         plan["source_hash"] = fingerprint(config)
         plan.pop("needs_review", None)
         plan.pop("review_error", None)
@@ -218,6 +236,7 @@ class FollowUpManager:
             unsub()
         self.trigger_unsubs.clear()
         self.compiled.clear()
+        self.rollback_targets.clear()
         for entity_id, plan in self.data["plans"].items():
             config = self.config(entity_id)
             if not config or fingerprint(config) != plan.get("source_hash"):
@@ -227,6 +246,8 @@ class FollowUpManager:
             if not plan.get("enabled"):
                 continue
             try:
+                if plan.get("on_failure") == "restore":
+                    self.rollback_targets[entity_id] = self.restore_targets(entity_id, plan)
                 top = await self.compile_conditions(
                     config.get("conditions", config.get("condition", []))
                 )
@@ -275,12 +296,45 @@ class FollowUpManager:
     async def _automations_reloaded(self, _event):
         await self.refresh()
 
-    async def _automation_started(self, event):
+    def restore_targets(self, entity_id, plan):
+        # Derive from the original automation, never trust submitted undo targets.
+        proposed = self.proposal(entity_id)["checkpoints"]
+
+        def resolve(value):
+            return er.async_validate_entity_id(er.async_get(self.hass), value)
+
+        result = {}
+        for checkpoint in plan["checkpoints"]:
+            if not checkpoint.get("enabled"):
+                continue
+            original = next((c for c in proposed if c["source"] == checkpoint.get("source")), None)
+            if not original or original.get("warnings"):
+                raise ValueError("rollback_unavailable")
+            result[checkpoint["id"]] = rollback.targets(original["rollback_actions"], resolve)
+        return result
+
+    def capture_before(self, entity_id):
+        return {
+            key: rollback.capture(self.hass, targets)
+            for key, targets in self.rollback_targets.get(entity_id, {}).items()
+        }
+
+    @callback
+    def _automation_started(self, event):
         entity_id = event.data.get("entity_id")
         if entity_id in self.data["plans"]:
-            await self.arm(entity_id, {}, event.context, observed=False)
+            # Synchronous bus callback: capture before the action script executes.
+            before = self.capture_before(entity_id)
+            self.hass.async_create_task(
+                self.arm(entity_id, {}, event.context, observed=False, before=before)
+            )
 
-    async def arm(self, entity_id, variables=None, context=None, *, observed=False, started=None):
+    async def arm(
+        self, entity_id, variables=None, context=None, *, observed=False, started=None, before=None
+    ):
+        if before is None:
+            # Catch-up runs cannot reconstruct states from before an outage.
+            before = self.capture_before(entity_id) if started is None else {}
         async with self.arm_locks.setdefault(entity_id, asyncio.Lock()):
             plan = self.data["plans"].get(entity_id)
             if (
@@ -298,6 +352,10 @@ class FollowUpManager:
                     for run in self.data["runs"].values():
                         if run["entity_id"] == entity_id and run["status"] not in TERMINAL:
                             run["variables"] = _jsonable(variables or {})
+                else:
+                    for run in self.data["runs"].values():
+                        if run["entity_id"] == entity_id and run["status"] not in TERMINAL:
+                            run["before"] = before.get(run["checkpoint_id"], [])
                 self.last_arm.pop(entity_id, None)
                 self.changed()
                 return
@@ -323,6 +381,7 @@ class FollowUpManager:
                     "recovery_context": None,
                     "last_error": None,
                     "history": [],
+                    "before": before.get(checkpoint["id"], []),
                 }
             await self.store.async_save(self.data)
 
@@ -335,6 +394,8 @@ class FollowUpManager:
             run["finished"] = time.time()
             if script := self.scripts.get(key):
                 await script.async_stop()
+            if task := self.restore_tasks.get(key):
+                task.cancel()
         self.changed()
 
     async def _state_changed(self, event):
@@ -413,7 +474,8 @@ class FollowUpManager:
             return
         guards, checks, actions = compiled
         checkpoint = next(c for c in plan["checkpoints"] if c["id"] == run["checkpoint_id"])
-        if not guards(run["variables"]):
+        restoring = run.get("restoring", False)
+        if not restoring and not guards(run["variables"]):
             run["ready_since"] = None
             run["status"] = "waiting"
             return
@@ -422,11 +484,16 @@ class FollowUpManager:
             run["next_check"] = max(run["next_check"], now + checkpoint.get("guard_delay", 0))
         if now < run["next_check"]:
             return
-        if checks(run["variables"]):
+        confirmed = (
+            rollback.matches(self.hass, run.get("before", []))
+            if restoring
+            else checks(run["variables"])
+        )
+        if confirmed:
             run.setdefault("history", []).append(
                 {"time": now, "result": "expected_state", "attempt": run["attempts"]}
             )
-            await self.finish(run, "succeeded", "expected_state")
+            await self.finish(run, "succeeded", "rolled_back" if restoring else "expected_state")
             return
         if run["status"] == "verifying":
             if run["attempts"] >= plan["attempts"]:
@@ -440,6 +507,11 @@ class FollowUpManager:
             return
         if not self._current(key, run):
             return
+        if plan.get("on_failure") == "restore":
+            if not run.get("before"):
+                await self.finish(run, "failed", "rollback_snapshot_missing")
+                return
+            run["restoring"] = True
         run["attempts"] += 1
         run["last_attempt"] = now
         run["status"] = "verifying"
@@ -447,11 +519,31 @@ class FollowUpManager:
         context = Context(parent_id=run.get("context_id"))
         run["recovery_context"] = context.id
         run.setdefault("history", []).append(
-            {"time": now, "result": "recovery_attempt", "attempt": run["attempts"]}
+            {
+                "time": now,
+                "result": "rollback_attempt" if run.get("restoring") else "recovery_attempt",
+                "attempt": run["attempts"],
+            }
         )
         # Persist before side effects: a restart must not replay an unrecorded attempt.
         await self.store.async_save(self.data)
         if not self._current(key, run):
+            return
+        if run.get("restoring"):
+            task = self.hass.async_create_task(rollback.restore(self.hass, run["before"], context))
+            self.restore_tasks[key] = task
+            try:
+                await asyncio.wait_for(task, timeout=60)
+            except (HomeAssistantError, TimeoutError) as err:
+                run["last_error"] = type(err).__name__
+            except asyncio.CancelledError:
+                if self._current(key, run):
+                    raise
+            finally:
+                self.restore_tasks.pop(key, None)
+            if self._current(key, run):
+                run["next_check"] = max(run["next_check"], time.time() + plan["settle_seconds"])
+            self.changed()
             return
         script = Script(
             self.hass,

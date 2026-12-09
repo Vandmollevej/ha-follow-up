@@ -1,5 +1,24 @@
 # Installér Follow Up på Raspberry Pi og test fra telefonen
 
+## Version 0.1.2: vælg kun, hvad der skal ske ved fejl
+
+Åbn automationens **Follow up**. Vælg **Gennemfør handlingen** eller
+**Bring back state — rul tilbage**, vælg interval og antal forsøg, og afkryds
+eventuelt fejlbesked. Gennemgå de læsbare forslag, aktivér Follow Up, og gem.
+Detaljerne er foldet sammen under **Tilpas denne opfølgning**. Hvis HA bruger
+engelsk, hedder valgene **Complete the action** og **Bring back state — roll back**.
+
+Tilbagerulning gemmer enhedernes tilstand før kørslen og kontrollerer gendannelsen.
+Den berører kun understøttede enheder i det valgte forløb. Notifikationer, scripts
+og andre handlinger uden en sikker omvendt handling kan ikke fortrydes. Sådanne
+forløb afvises ved valg af tilbagerulning. En manglende historisk tilstand efter
+nedetid bliver aldrig gættet. En ny trigger afbryder den gamle kørsel.
+
+Eksisterende gemte kontroller bevares ved opdatering. Visningen får automatisk
+læsbare navne. Nye forslag analyserer den sidste forventede tilstand for hver
+berørt enhed. Brug kun **Flere muligheder → Generér igen fra automationen**,
+hvis du vil erstatte dine eksisterende kontroller med den udvidede analyse.
+
 Follow Up installeres på **Home Assistant**, ikke som en selvstændig telefon-app.
 Derefter virker brugerfladen både i HA-appen på telefonen og i browseren.
 
@@ -16,7 +35,7 @@ frontend-komponenter; se afsnittet om menuen i README.
 2. Linket åbner Follow Up som et brugerdefineret integrationsrepository i din HA.
    Vælg at tilføje repositoryet, og download integrationen dér.
 3. Hvis testversionen ikke vises, vælg at vise beta-/prerelease-versioner i
-   repositoryets versionsvalg, og vælg `v0.1.1-test.1`.
+   repositoryets versionsvalg, og vælg `v0.1.2-test.1`.
 4. Genstart **Home Assistant Core**. Tilføj derefter **Follow Up** under
    **Indstillinger → Enheder og tjenester → Tilføj integration**.
 5. Genindlæs HA-appen/browseren, og åbn **Follow up** fra automationens tre prikker.
@@ -86,7 +105,7 @@ selv til nogen liste og opretter ingen GitHub Actions.
 ## Opdatering og afinstallation
 
 **Hvis Follow Up allerede er tilføjet, men menupunktet mangler:** Åbn Follow Up
-i Marketplace/HACS, vælg version `v0.1.1-test.1`, og installér opdateringen.
+i Marketplace/HACS, vælg version `v0.1.2-test.1`, og installér opdateringen.
 Genstart Core, og luk derefter HA-appen helt og åbn den igen. Du skal ikke tilføje
 integrationen en gang til. Version 0.1.1 understøtter flere af HA's menutyper og
 ændrer frontend-modulets cache-id. Den manglende menu hos ejeren skal stadig

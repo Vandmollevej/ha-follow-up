@@ -100,7 +100,7 @@ test("late-loaded module finds an existing picker inside HA shadow roots", async
 test("upgrade replaces the old incompatible item but preserves native entries", async () => {
   const f = await fixture({ legacy: true });
   assert.equal(f.item().localName, "ha-md-menu-item");
-  assert.equal(f.item().dataset.followUpVersion, "0.1.1");
+  assert.equal(f.item().dataset.followUpVersion, f.module.MENU_VERSION);
   assert.equal(f.menu.children.length, 2);
   assert.equal(f.nativeItem.isConnected, true);
   f.dom.window.close();

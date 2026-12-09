@@ -1,6 +1,6 @@
 // HA's automation menus do not have a public extension API. Keep the compatibility
 // layer separate from the panel, and use each menu's own native item contract.
-export const MENU_VERSION = "0.1.1";
+export const MENU_VERSION = "0.1.2";
 
 const ITEM_TAGS = {
   "ha-dropdown": "ha-dropdown-item",

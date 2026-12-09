@@ -1,6 +1,25 @@
 # Follow Up
 
-**Version 0.1.1 — local test release.**
+**Version 0.1.2 — local test release.**
+
+The main screen now shows readable device outcomes and two choices:
+**Complete the action** (default) or **Bring back state — roll back**.
+Only interval, attempt limit and notification preference are prominent;
+native editors and technical paths are under **Adjust this follow-up**.
+Existing saved rules are preserved; generated path names are presented using
+device names automatically. Trigger conditions receive the source trigger list.
+
+Rollback captures supported targets before the original automation starts,
+persists that snapshot and uses Home Assistant's state reproduction services.
+It verifies device feedback afterwards; a successful service call alone never
+counts as a successful rollback. A new trigger or a manual change cancels the
+old run. Commands already sent to a device cannot be recalled.
+Missing historical snapshots (including missed triggers during downtime) never
+cause a guessed restore. Irreversible actions, dynamic targets and unsupported
+paths reject rollback configuration explicitly. Reversible targets include
+lights, switches, input booleans, fans, covers, climate devices, locks and selectors.
+Restoring physical states does not undo external effects such as a door having
+been opened, a notification delivered or an irreversible device operation.
 
 An independent Home Assistant custom integration, installed on the Home Assistant
 host (including Raspberry Pi), used from a browser or the HA Companion App.
@@ -19,7 +38,7 @@ conditions and actions edited using Home Assistant's own automation components.
 Open this link on your phone. The My Home Assistant page may ask for your own HA
 address the first time, then opens this custom repository inside HA. Download the
 integration there; if necessary, show beta/pre-release versions to select
-`v0.1.1-test.1`. Restart Home Assistant Core, then select **Settings → Devices &
+`v0.1.2-test.1`. Restart Home Assistant Core, then select **Settings → Devices &
 services → Add integration → Follow Up** and reload the HA app/browser.
 
 The ZIP under GitHub Releases is an alternative for manual installation. A ZIP
@@ -41,9 +60,12 @@ this repository does not claim that inclusion or start a submission automaticall
 
 - Each selected automation has editable follow-ups, with expected-result
   conditions, recovery guards and recovery actions. Enabling monitoring is explicit.
-- The generator proposes the final action on each representable branch, including
+- The generator proposes the final action for each affected entity on a representable branch, including
   fixed delays, ordinary state waits, state-duration cooldowns and conditional branches.
   It does not modify the original automation.
+  Repeated actions on the same entity expect only that entity's final state, so
+  a light turned on and then off never has contradictory expected states.
+  Existing saved plans retain their checks until explicitly regenerated.
 - By default: verify every 120 seconds, at most 60 recovery attempts, then notify
   if the final verification still fails. A successful verification stops that follow-up.
   Global defaults are configured under Devices & services; each automation can override them.

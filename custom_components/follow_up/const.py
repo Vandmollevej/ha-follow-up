@@ -1,7 +1,7 @@
 """Shared configuration for Follow Up."""
 
 DOMAIN = "follow_up"
-VERSION = "0.1.1"
+VERSION = "0.1.2"
 PANEL = "follow-up"
 MODULE_URL = f"/follow_up/frontend/follow-up.js?v={VERSION}"
 DEFAULTS = {
@@ -13,5 +13,6 @@ DEFAULTS = {
     "stop_on_manual": True,
     "watch_triggers": True,
     "settle_seconds": 5,
+    "on_failure": "repeat",
 }
 TERMINAL = {"succeeded", "failed", "cancelled"}

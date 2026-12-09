@@ -1,5 +1,6 @@
 """Run against real Home Assistant in local Docker; no hardware is touched."""
 
+import asyncio
 import json
 import sys
 import tempfile
@@ -24,6 +25,40 @@ from homeassistant.util import dt as dt_util
 
 
 class AnalyzerTests(unittest.TestCase):
+    def test_multi_target_recovery_does_not_overwrite_later_outcome(self):
+        step = suggest(
+            {
+                "actions": [
+                    {"action": "light.turn_on", "target": {"entity_id": ["light.a", "light.b"]}},
+                    {"action": "light.turn_off", "target": {"entity_id": "light.a"}},
+                ]
+            },
+            DEFAULTS,
+        )["checkpoints"][0]
+        self.assertEqual(
+            {a["target"]["entity_id"]: a["action"] for a in step["actions"]},
+            {"light.a": "light.turn_off", "light.b": "light.turn_on"},
+        )
+
+    def test_net_outcomes_keep_last_action_per_entity(self):
+        plan = suggest(
+            {
+                "actions": [
+                    {"action": "light.turn_on", "target": {"entity_id": "light.hall"}},
+                    {"action": "switch.turn_on", "target": {"entity_id": "switch.porch"}},
+                    {"action": "light.turn_off", "target": {"entity_id": "light.hall"}},
+                ]
+            },
+            DEFAULTS,
+        )
+        step = plan["checkpoints"][0]
+        self.assertEqual(
+            {check["entity_id"]: check["state"] for check in step["checks"]},
+            {"light.hall": "off", "switch.porch": "on"},
+        )
+        self.assertNotIn("light.turn_on", [action["action"] for action in step["actions"]])
+        self.assertEqual(len(step["rollback_actions"]), 3)
+
     def test_api_denies_non_administrators(self):
         connection = SimpleNamespace(user=SimpleNamespace(is_admin=False))
         for handler in (ws_get, ws_propose, ws_save):
@@ -122,6 +157,93 @@ class AnalyzerTests(unittest.TestCase):
 
 
 class RuntimeTests(unittest.IsolatedAsyncioTestCase):
+    async def test_retrigger_cancels_inflight_restore_before_new_generation(self):
+        await self.restore_mode()
+        self.hass.states.async_set("switch.test_light", "off")
+        await self.arm_due()
+        old_run = self.run_state()
+        self.hass.states.async_set("switch.test_light", "on")
+        started = asyncio.Event()
+        stopped = asyncio.Event()
+
+        async def blocking_restore(*args):
+            started.set()
+            try:
+                await asyncio.Event().wait()
+            finally:
+                stopped.set()
+
+        with patch("custom_components.follow_up.rollback.restore", side_effect=blocking_restore):
+            task = asyncio.create_task(self.manager.tick())
+            await asyncio.wait_for(started.wait(), timeout=5)
+            await self.manager.arm(self.entity_id)
+            await asyncio.wait_for(task, timeout=5)
+        self.assertTrue(stopped.is_set())
+        self.assertEqual(old_run["status"], "cancelled")
+        self.assertNotEqual(self.run_state()["id"], old_run["id"])
+        self.assertEqual(self.run_state()["attempts"], 0)
+
+    async def restore_mode(self):
+        self.plan["on_failure"] = "restore"
+        await self.manager.save_plan(self.entity_id, self.plan)
+
+    async def test_restore_captures_before_action_and_verifies_devices(self):
+        await self.restore_mode()
+        self.hass.states.async_set("switch.test_light", "off")
+        await self.arm_due()
+        self.hass.states.async_set("switch.test_light", "on")
+        await self.manager.tick()
+        self.assertTrue(self.run_state()["restoring"])
+        self.assertEqual(self.hass.states.get("switch.test_light").state, "off")
+        await self.due_tick()
+        self.assertEqual(self.run_state()["reason"], "rolled_back")
+
+    async def test_no_historical_snapshot_no_restore(self):
+        await self.restore_mode()
+        await self.manager.arm(self.entity_id, started=time.time() - 10)
+        await self.due_tick()
+        self.assertEqual(self.run_state()["reason"], "rollback_snapshot_missing")
+        self.assertEqual(len(self.calls), 0)
+
+    async def test_restore_never_reports_success_without_feedback(self):
+        await self.restore_mode()
+        self.hass.states.async_set("switch.test_light", "off")
+        await self.arm_due()
+        self.hass.states.async_set("switch.test_light", "on")
+        self.real_recovery = False
+        for _ in range(6):
+            await self.due_tick()
+        self.assertEqual(self.run_state()["status"], "failed")
+        self.assertEqual(self.run_state()["attempts"], 2)
+
+    async def test_restore_rejects_irreversible_actions(self):
+        from custom_components.follow_up.rollback import targets
+
+        for action in [
+            {"action": "notify.mobile_app_phone", "data": {"message": "test"}},
+            {"action": "light.toggle", "target": {"entity_id": "light.hall"}},
+            {"action": "light.turn_on", "target": {"area_id": "hall"}},
+        ]:
+            with self.assertRaisesRegex(ValueError, "rollback_unavailable"):
+                targets([action])
+
+    async def test_restore_snapshot_survives_reload(self):
+        await self.restore_mode()
+        await self.arm_due()
+        old_snapshot = deepcopy(self.run_state()["before"])
+        saved = await self.manager.store.async_load()
+        self.assertEqual(next(iter(saved["runs"].values()))["before"], old_snapshot)
+        await self.manager.arm(self.entity_id)
+        self.assertEqual(self.run_state()["attempts"], 0)
+
+    async def test_real_automation_event_captures_before_first_service(self):
+        await self.restore_mode()
+        await self.manager.start()
+        self.hass.bus.async_fire("follow_up_test_trigger")
+        await self.hass.async_block_till_done()
+        self.assertEqual(self.hass.states.get("switch.test_light").state, "off")
+        self.assertEqual(self.run_state()["before"][0]["state"], "on")
+
     async def asyncSetUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.hass = HomeAssistant(self.temp.name)
